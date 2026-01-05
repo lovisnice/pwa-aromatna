@@ -1,5 +1,5 @@
 // sw.js
-const CACHE_NAME = "aromatna-cache-v3";
+const CACHE_NAME = "aromatna-cache-v5";
 
 const ASSETS_TO_CACHE = [
   "./",
@@ -8,6 +8,9 @@ const ASSETS_TO_CACHE = [
   "./styles.css",
   "./app.js",
   "./coffee.jpg",
+  "./manifest.json",
+  "./menu.json",
+  "./icon.png"
 ];
 
 // Встановлення: кешуємо "app shell"
@@ -50,6 +53,21 @@ self.addEventListener("fetch", (event) => {
         .catch(() => caches.match("./offline.html"))
     );
     return;
+
+    // API: menu.json — network-first (щоб брати актуальне), fallback на кеш
+  if (req.url.includes("/menu.json")) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
   }
 
   event.respondWith(
