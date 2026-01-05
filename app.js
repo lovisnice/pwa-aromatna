@@ -1,47 +1,100 @@
-// ---------- Service Worker registration ----------
+console.log("Базовий сайт (КП2-12)");
+
+// ---------------------------
+// Завдання 2: реєстрація SW
+// ---------------------------
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", async () => {
-    try {
-      await navigator.serviceWorker.register("./sw.js");
-      console.log("Service Worker registered");
-    } catch (e) {
-      console.error("SW registration failed", e);
-    }
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js")
+      .then((reg) => console.log("SW зареєстровано!", reg))
+      .catch((err) => console.log("Помилка:", err));
   });
 }
 
-// ---------- UI elements ----------
-const btn = document.getElementById("orderBtn");
-const status = document.getElementById("status");
-const syncStatus = document.getElementById("syncStatus");
+// ---------------------------
+// Завдання 4: виявлення online/offline
+// ---------------------------
+window.addEventListener("online", () => {
+  const el = document.getElementById("offline");
+  if (el) el.style.display = "none";
+});
 
-// ---------- Order handler ----------
-btn.addEventListener("click", async () => {
-  const order = {
-    cafe: "Ароматна",
-    item: "Фірмовий напій",
-    createdAt: new Date().toISOString(),
-  };
+window.addEventListener("offline", () => {
+  const el = document.getElementById("offline");
+  if (el) el.style.display = "block";
+});
 
-  try {
-    const res = await fetch("./api/orders", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(order),
+// ---------------------------
+// Завдання 5: кнопка оновлення SW + skipWaiting
+// ---------------------------
+async function updateSW() {
+  const reg = await navigator.serviceWorker.getRegistration();
+  if (!reg) return alert("Немає SW");
+
+  reg.update();
+
+  reg.addEventListener("updatefound", () => {
+    const newSW = reg.installing;
+    if (!newSW) return;
+
+    newSW.addEventListener("statechange", () => {
+      if (newSW.state === "installed" && navigator.serviceWorker.controller) {
+        if (confirm("Нова версія! Оновити?")) {
+          newSW.postMessage({ action: "skipWaiting" });
+        }
+      }
+    });
+  });
+}
+
+navigator.serviceWorker.addEventListener("controllerchange", () => {
+  window.location.reload();
+});
+
+// Робимо функцію доступною з HTML onclick
+window.updateSW = updateSW;
+
+// ---------------------------
+// Завдання 6: завантаження меню з /api/menu.json
+// ---------------------------
+fetch("/api/menu.json")
+  .then((res) => res.json())
+  .then((menu) => {
+    const ul = document.createElement("ul");
+    menu.forEach((item) => {
+      const li = document.createElement("li");
+      li.textContent = `${item.name} - ${item.price} ₴`;
+      ul.appendChild(li);
     });
 
-    if (res.status === 202) {
-      status.textContent = "Офлайн: замовлення збережено.";
-      syncStatus.textContent = "Очікує синхронізації.";
-      return;
+    const block = document.getElementById("menuBlock");
+    if (block) {
+      const h = document.createElement("h3");
+      h.textContent = "Меню:";
+      block.appendChild(h);
+      block.appendChild(ul);
     }
+  })
+  .catch((err) => console.log("Меню недоступне:", err));
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+// ---------------------------
+// Завдання 7: Background Sync для замовлень
+// ---------------------------
+async function placeOrder() {
+  const reg = await navigator.serviceWorker.ready;
 
-    status.textContent = "Замовлення відправлено онлайн.";
-    syncStatus.textContent = "";
-  } catch (e) {
-    status.textContent = "Помилка обробки замовлення.";
-    console.error(e);
+  if ("sync" in reg) {
+    await reg.sync.register("send-order");
+    alert("Замовлення в черзі! Відправиться автоматично.");
+  } else {
+    alert("Sync не підтримується");
   }
+}
+
+// Приймаємо повідомлення від SW і показуємо alert (як у методичці)
+navigator.serviceWorker.addEventListener("message", (event) => {
+  alert(event.data);
 });
+
+// Робимо функцію доступною з HTML onclick
+window.placeOrder = placeOrder;

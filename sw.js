@@ -1,140 +1,117 @@
-const CACHE_NAME = "aromatna-cache-v6";
+const CACHE_NAME = "coffee-v2"; // v1 для старту, v2 для завдання 5
+const DYNAMIC_CACHE = "coffee-dynamic-v1";
 
-const ASSETS = [
-  "./",
-  "./index.html",
-  "./offline.html",
-  "./styles.css",
-  "./app.js",
-  "./coffee.jpg",
-  "./manifest.json",
-  "./icon.png",
-  "./favicon.ico",
+const FILES_TO_CACHE = [
+  "/",
+  "/index.html",
+  "/style.css",
+  "/app.js",
+  "/coffee.jpg",
+  "/manifest.json",
+  "/offline.html",
+  "/api/menu.json"
 ];
 
-// ---------- IndexedDB ----------
-const DB_NAME = "aromatna-db";
-const STORE = "orders";
-
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore(STORE, { autoIncrement: true });
-    };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
-async function addOrder(order) {
-  const db = await openDB();
-  const tx = db.transaction(STORE, "readwrite");
-  tx.objectStore(STORE).add(order);
-  return tx.complete;
-}
-
-async function getOrders() {
-  const db = await openDB();
-  return new Promise((resolve) => {
-    const tx = db.transaction(STORE, "readonly");
-    const req = tx.objectStore(STORE).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-  });
-}
-
-async function clearOrders() {
-  const db = await openDB();
-  const tx = db.transaction(STORE, "readwrite");
-  tx.objectStore(STORE).clear();
-  return tx.complete;
-}
-
-// ---------- Install ----------
-self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS)));
+// Завдання 5: skipWaiting через повідомлення
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.action === "skipWaiting") {
+    self.skipWaiting();
+  }
 });
 
-// ---------- Activate ----------
+// Завдання 2: install + кешування
+self.addEventListener("install", (event) => {
+  console.log("SW: install");
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      console.log("Кешуємо файли");
+      return cache.addAll(FILES_TO_CACHE);
+    })
+  );
+  self.skipWaiting();
+});
+
+// activate + чистка старих кешів
 self.addEventListener("activate", (event) => {
+  console.log("SW: activate");
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME && key !== DYNAMIC_CACHE)
+          .map((key) => caches.delete(key))
+      )
     )
   );
   self.clients.claim();
 });
 
-// ---------- Fetch ----------
 self.addEventListener("fetch", (event) => {
-  const req = event.request;
-  const url = new URL(req.url);
+  const url = new URL(event.request.url);
 
-  // API: orders
-  if (req.method === "POST" && url.pathname.endsWith("/api/orders")) {
-    event.respondWith(handleOrder(req));
+  // Додано для Завдання 7 (без бекенда): імітація POST /api/send-order
+  if (event.request.method === "POST" && url.pathname === "/api/send-order") {
+    event.respondWith(new Response("OK", { status: 200 }));
     return;
   }
 
-  // Navigation
-  if (req.mode === "navigate") {
+  // Завдання 6: для API - Network First + DYNAMIC_CACHE
+  if (url.pathname.startsWith("/api/")) {
     event.respondWith(
-      fetch(req).catch(() => caches.match("./offline.html"))
+      fetch(event.request)
+        .then((res) => {
+          const clone = res.clone();
+          caches.open(DYNAMIC_CACHE).then((cache) => cache.put(event.request, clone));
+          return res;
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }
 
-  // Static
+  // Завдання 3/4: базовий cache-first + докешування + fallback
   event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
+    caches.match(event.request).then((cached) => {
+      if (cached) {
+        console.log("З кешу:", event.request.url);
+        return cached;
+      }
+
+      return fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const clone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          const accept = event.request.headers.get("accept") || "";
+          if (accept.includes("text/html")) {
+            return caches.match("/offline.html");
+          }
+          return new Response("Офлайн, ресурс не доступний", {
+            headers: { "Content-Type": "text/plain" }
+          });
+        });
+    })
   );
 });
 
-// ---------- Handle order ----------
-async function handleOrder(req) {
-  try {
-    const data = await req.json();
-
-    // Try online
-    try {
-      const res = await fetch("https://jsonplaceholder.typicode.com/posts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
-      });
-      if (res.ok) return new Response("OK", { status: 200 });
-    } catch {}
-
-    // Offline → queue
-    await addOrder(data);
-    if ("sync" in self.registration) {
-      await self.registration.sync.register("sync-orders");
-    }
-    return new Response("Queued", { status: 202 });
-  } catch {
-    return new Response("Bad request", { status: 400 });
-  }
-}
-
-// ---------- Background Sync ----------
+// Завдання 7: Background Sync
 self.addEventListener("sync", (event) => {
-  if (event.tag === "sync-orders") {
-    event.waitUntil(syncOrders());
+  if (event.tag === "send-order") {
+    event.waitUntil(
+      fetch("/api/send-order", {
+        method: "POST",
+        body: JSON.stringify({ item: "Лате" })
+      })
+        .then(() =>
+          self.clients.matchAll().then((clients) =>
+            clients.forEach((client) => client.postMessage("Замовлення відправлено!"))
+          )
+        )
+        .catch((err) => console.log("Помилка sync:", err))
+    );
   }
 });
-
-async function syncOrders() {
-  const orders = await getOrders();
-  if (!orders.length) return;
-
-  for (const o of orders) {
-    const res = await fetch("https://jsonplaceholder.typicode.com/posts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(o),
-    });
-    if (!res.ok) return;
-  }
-
-  await clearOrders();
-}

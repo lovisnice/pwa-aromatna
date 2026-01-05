@@ -1,23 +1,11 @@
 {
-  "name": "Кавʼярня Ароматна",
+  "name": "Кав’ярня Ароматна",
   "short_name": "Ароматна",
-  "description": "PWA для кавʼярні «Ароматна». Офлайн-доступ, швидке завантаження.",
-  "start_url": "./index.html",
-  "scope": "./",
+  "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffffff",
-  "orientation": "portrait",
+  "background_color": "#f5e6d3",
+  "theme_color": "#3b2a1a",
   "icons": [
-    {
-      "src": "./icon.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "./icon.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
+    { "src": "coffee.jpg", "sizes": "300x300", "type": "image/jpeg" }
   ]
 }

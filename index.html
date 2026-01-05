@@ -1,36 +1,40 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Кавʼярня “Ароматна”</title>
-
-  <link rel="manifest" href="./manifest.json" />
-  <meta name="theme-color" content="#ffffff" />
-
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coffee Shop PWA</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
 </head>
 <body>
-  <header class="header">
-    <h1>Кавʼярня “Ароматна”</h1>
-    <p>Свіжа кава щодня. Візьми з собою або насолоджуйся в залі.</p>
+  <header>
+    <h1>Кав’ярня «Ароматна»</h1>
   </header>
 
-  <main class="main">
-    <section class="card">
-      <img src="./coffee.jpg" alt="Кава" width="300" height="300" />
-      <h2>Фірмовий напій</h2>
-      <p>Еспресо, молоко, карамельний сироп.</p>
-      <button id="orderBtn">Замовити</button>
-      <p id="status" class="status"></p>
-      <p id="syncStatus" class="status"></p>
-    </section>
+  <main>
+    <img src="coffee.jpg" alt="Кава" width="300" />
+    <h2>Лате — 65 ₴</h2>
+    <p>Найсмачніша кава у місті!</p>
+
+    <!-- Завдання 1: базова кнопка -->
+    <button onclick="alert('Додано в кошик!')">Замовити</button>
+
+    <!-- Завдання 5: кнопка оновлення SW -->
+    <button onclick="updateSW()">Оновити сайт</button>
+
+    <!-- Завдання 7: background sync (окрема кнопка як у методичці) -->
+    <button onclick="placeOrder()">Замовити офлайн</button>
+
+    <!-- Завдання 6: меню з API -->
+    <div id="menuBlock"></div>
   </main>
 
-  <footer class="footer">
-    <small>© “Ароматна”, 2026</small>
-  </footer>
+  <!-- Завдання 4: індикатор офлайн (показ/приховування) -->
+  <div id="offline" style="display:none; background:#ff9800; color:white; padding:10px;">
+    Офлайн-режим активний!
+  </div>
 
-  <script src="./app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
